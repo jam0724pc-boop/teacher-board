@@ -3,285 +3,382 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>教員動静・出張管理ダッシュボード</title>
+    <title>教員動静ボード</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <style>
         body { font-family: 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif; }
-        .tab-active { border-bottom: 2px solid #3b82f6; color: #3b82f6; font-weight: bold; }
-        .tab-inactive { color: #6b7280; }
-        .tab-inactive:hover { color: #374151; }
+        .filter-active { background-color: #1e40af; color: white; }
+        .filter-inactive { background-color: #e2e8f0; color: #475569; }
+        .filter-inactive:hover { background-color: #cbd5e1; }
     </style>
 </head>
 <body class="bg-slate-50 min-h-screen p-4 md:p-8">
 
-<div class="max-w-5xl mx-auto bg-white rounded-xl shadow-md overflow-hidden">
-    <div class="bg-slate-800 text-white p-4 flex justify-between items-center">
-        <h1 class="text-xl font-bold"><i class="fas fa-school mr-2"></i>サンプル学校 - 動静・出張管理システム</h1>
-        <div class="text-sm bg-slate-700 px-3 py-1 rounded-full">
-            <span id="current-date"></span>
+<div class="max-w-6xl mx-auto bg-white rounded-xl shadow-md overflow-hidden">
+
+    <!-- ヘッダー -->
+    <div class="bg-slate-800 text-white p-4 flex flex-wrap gap-2 justify-between items-center">
+        <h1 class="text-xl font-bold"><i class="fas fa-school mr-2"></i>教員動静ボード</h1>
+        <div class="flex items-center gap-3">
+            <div class="text-sm bg-slate-700 px-3 py-1 rounded-full"><span id="current-date"></span></div>
+            <button onclick="toggleSettings()" class="text-sm bg-slate-600 hover:bg-slate-500 px-3 py-1 rounded-full transition-colors">
+                <i class="fas fa-clock mr-1"></i>勤務時間設定
+            </button>
         </div>
     </div>
 
-    <div class="flex border-b">
-        <button onclick="switchTab('teacher')" id="tab-teacher" class="flex-1 py-4 px-6 text-center tab-active transition-colors focus:outline-none">
-            <i class="fas fa-user-edit mr-2"></i>教員用（申請）
-        </button>
-        <button onclick="switchTab('vp')" id="tab-vp" class="flex-1 py-4 px-6 text-center tab-inactive transition-colors focus:outline-none">
-            <i class="fas fa-check-circle mr-2"></i>副校長用（承認）
-            <span id="badge-count" class="ml-2 bg-red-500 text-white text-xs py-1 px-2 rounded-full hidden">0</span>
-        </button>
+    <!-- 勤務時間設定パネル -->
+    <div id="settings-panel" class="hidden bg-indigo-50 border-b border-indigo-200 p-5">
+        <h2 class="font-bold text-indigo-900 mb-1"><i class="fas fa-user-clock mr-2"></i>職員ごとの勤務時間</h2>
+        <p class="text-sm text-indigo-700 mb-4">時差勤務の方は、ここで勤務時間を設定しておくと、時間休の開始・終了時刻が自動で計算されます。</p>
+        <div id="staff-settings" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+        <div class="mt-4 flex gap-2">
+            <input type="text" id="new-staff-name" placeholder="新しい職員名" class="p-2 border border-slate-300 rounded text-sm">
+            <button onclick="addStaff()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm px-4 py-2 rounded transition-colors">
+                <i class="fas fa-plus mr-1"></i>職員を追加
+            </button>
+        </div>
     </div>
 
     <div class="p-6">
-        <div id="view-teacher" class="block">
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
 
-                <div class="md:col-span-1 bg-slate-50 p-5 rounded-lg border border-slate-200">
-                    <h2 class="text-lg font-bold text-slate-700 mb-4 border-b pb-2">新規申請</h2>
+            <!-- 入力フォーム -->
+            <div class="lg:col-span-1 bg-slate-50 p-5 rounded-lg border border-slate-200 h-fit">
+                <h2 class="text-lg font-bold text-slate-700 mb-4 border-b pb-2"><i class="fas fa-pen mr-2 text-blue-500"></i>休暇・出張の登録</h2>
 
-                    <div class="space-y-4">
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">氏名</label>
+                        <select id="input-name" onchange="updateTimeInfo()" class="w-full p-2 border border-slate-300 rounded focus:ring-2 focus:ring-blue-500 outline-none"></select>
+                        <p id="work-hours-info" class="text-xs text-slate-500 mt-1"></p>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">種別</label>
+                        <select id="input-type" onchange="onTypeChange()" class="w-full p-2 border border-slate-300 rounded focus:ring-2 focus:ring-blue-500 outline-none">
+                            <option value="出張">出張</option>
+                            <option value="年休（1日）">年休（1日）</option>
+                            <option value="時間休">時間休（年休の時間取得）</option>
+                            <option value="半休（午前）">半休（午前）</option>
+                            <option value="半休（午後）">半休（午後）</option>
+                            <option value="職免">職免</option>
+                            <option value="特別休暇">特別休暇</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">日付</label>
+                        <input type="date" id="input-date" class="w-full p-2 border border-slate-300 rounded focus:ring-2 focus:ring-blue-500 outline-none">
+                    </div>
+
+                    <!-- 時間休の詳細（種別が時間休のときだけ表示） -->
+                    <div id="hourly-options" class="hidden bg-blue-50 border border-blue-200 rounded p-3 space-y-3">
                         <div>
-                            <label class="block text-sm font-medium text-slate-700 mb-1">申請者</label>
-                            <select id="input-name" class="w-full p-2 border border-slate-300 rounded focus:ring-2 focus:ring-blue-500 outline-none">
-                                <option value="">選択してください</option>
-                                <option value="教員A">教員A</option>
-                                <option value="教員B">教員B</option>
-                                <option value="その他">その他（手入力）</option>
+                            <label class="block text-sm font-medium text-blue-900 mb-1">取得時間数</label>
+                            <div class="grid grid-cols-4 gap-1" id="hour-buttons"></div>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-blue-900 mb-1">取得のしかた</label>
+                            <select id="input-position" onchange="updateTimePreview()" class="w-full p-2 border border-blue-300 rounded text-sm outline-none">
+                                <option value="start">始業から（朝に取得）</option>
+                                <option value="end">終業まで（夕方に取得）</option>
+                                <option value="manual">時刻を手入力する</option>
                             </select>
                         </div>
-
-                        <div>
-                            <label class="block text-sm font-medium text-slate-700 mb-1">種別</label>
-                            <select id="input-type" class="w-full p-2 border border-slate-300 rounded focus:ring-2 focus:ring-blue-500 outline-none">
-                                <option value="出張">出張</option>
-                                <option value="年休">年休</option>
-                                <option value="職免">職免</option>
-                                <option value="半休（午前）">半休（午前）</option>
-                                <option value="半休（午後）">半休（午後）</option>
-                            </select>
+                        <div id="auto-time-display" class="bg-white rounded border border-blue-300 p-2 text-center">
+                            <span class="text-xs text-blue-700">時間帯（自動計算）</span>
+                            <p id="time-preview" class="font-bold text-blue-900 text-lg">--:-- 〜 --:--</p>
                         </div>
-
-                        <div>
-                            <label class="block text-sm font-medium text-slate-700 mb-1">日付</label>
-                            <input type="date" id="input-date" class="w-full p-2 border border-slate-300 rounded focus:ring-2 focus:ring-blue-500 outline-none">
+                        <div id="manual-time-input" class="hidden flex items-center gap-2">
+                            <input type="time" id="input-time-from" class="p-2 border border-blue-300 rounded text-sm flex-1">
+                            <span class="text-blue-900">〜</span>
+                            <input type="time" id="input-time-to" class="p-2 border border-blue-300 rounded text-sm flex-1">
                         </div>
+                    </div>
 
-                        <div>
-                            <label class="block text-sm font-medium text-slate-700 mb-1">用務地・備考</label>
-                            <textarea id="input-note" rows="2" class="w-full p-2 border border-slate-300 rounded focus:ring-2 focus:ring-blue-500 outline-none" placeholder="例: 教育センター（ICT研修）"></textarea>
-                        </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">用務地・備考（任意）</label>
+                        <textarea id="input-note" rows="2" class="w-full p-2 border border-slate-300 rounded focus:ring-2 focus:ring-blue-500 outline-none" placeholder="例: 教育センター（ICT研修）"></textarea>
+                    </div>
 
-                        <button onclick="submitRequest()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded transition-colors">
-                            <i class="fas fa-paper-plane mr-2"></i>申請する
-                        </button>
+                    <button onclick="submitRequest()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded transition-colors">
+                        <i class="fas fa-plus-circle mr-2"></i>登録する
+                    </button>
+                </div>
+            </div>
+
+            <!-- 一覧 -->
+            <div class="lg:col-span-2">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4 border-b pb-2">
+                    <h2 class="text-lg font-bold text-slate-700"><i class="fas fa-list mr-2 text-blue-500"></i>休暇・出張一覧</h2>
+                    <div class="flex gap-1 text-sm">
+                        <button onclick="setFilter('today')" id="filter-today" class="px-3 py-1 rounded-full filter-active transition-colors">今日</button>
+                        <button onclick="setFilter('week')" id="filter-week" class="px-3 py-1 rounded-full filter-inactive transition-colors">今週</button>
+                        <button onclick="setFilter('all')" id="filter-all" class="px-3 py-1 rounded-full filter-inactive transition-colors">すべて</button>
                     </div>
                 </div>
 
-                <div class="md:col-span-2">
-                    <h2 class="text-lg font-bold text-slate-700 mb-4 border-b pb-2">直近の予定一覧（全教員）</h2>
-                    <div class="overflow-x-auto">
-                        <table class="min-w-full bg-white">
-                            <thead class="bg-slate-100 text-slate-600">
-                                <tr>
-                                    <th class="py-3 px-4 text-left text-sm font-semibold">日付</th>
-                                    <th class="py-3 px-4 text-left text-sm font-semibold">氏名</th>
-                                    <th class="py-3 px-4 text-left text-sm font-semibold">種別</th>
-                                    <th class="py-3 px-4 text-left text-sm font-semibold">用務地・備考</th>
-                                    <th class="py-3 px-4 text-left text-sm font-semibold">状態</th>
-                                </tr>
-                            </thead>
-                            <tbody id="schedule-list" class="divide-y divide-slate-200 text-sm">
-                                </tbody>
-                        </table>
-                    </div>
+                <div id="list-empty" class="hidden text-center py-10">
+                    <i class="fas fa-mug-hot text-4xl text-slate-300 mb-3"></i>
+                    <p class="text-slate-400">この期間の登録はありません。</p>
                 </div>
 
-            </div>
-        </div>
-
-        <div id="view-vp" class="hidden">
-            <h2 class="text-lg font-bold text-slate-700 mb-4 border-b pb-2">未承認リスト</h2>
-
-            <div id="empty-state" class="hidden text-center py-10">
-                <i class="fas fa-check-double text-4xl text-green-400 mb-3"></i>
-                <p class="text-slate-500 text-lg">現在、承認待ちの申請はありません。</p>
-            </div>
-
-            <div class="overflow-x-auto" id="approval-table-container">
-                <table class="min-w-full bg-white border border-slate-200">
-                    <thead class="bg-amber-50 text-amber-800">
-                        <tr>
-                            <th class="py-3 px-4 text-left text-sm font-semibold">申請日</th>
-                            <th class="py-3 px-4 text-left text-sm font-semibold">対象日</th>
-                            <th class="py-3 px-4 text-left text-sm font-semibold">氏名</th>
-                            <th class="py-3 px-4 text-left text-sm font-semibold">種別</th>
-                            <th class="py-3 px-4 text-left text-sm font-semibold">用務地・備考</th>
-                            <th class="py-3 px-4 text-center text-sm font-semibold">アクション</th>
-                        </tr>
-                    </thead>
-                    <tbody id="approval-list" class="divide-y divide-slate-200 text-sm">
-                        </tbody>
-                </table>
+                <div id="list-container" class="space-y-4"></div>
             </div>
         </div>
     </div>
 </div>
 
 <script>
-    // 今日の日付をセット
+    // ===== 基本データ =====
     const today = new Date();
-    document.getElementById('current-date').textContent = `${today.getFullYear()}年${today.getMonth() + 1}月${today.getDate()}日`;
-    document.getElementById('input-date').valueAsDate = today;
+    const todayStr = toDateStr(today);
+    document.getElementById('current-date').textContent =
+        `${today.getFullYear()}年${today.getMonth() + 1}月${today.getDate()}日`;
+    document.getElementById('input-date').value = todayStr;
 
-    // 初期データ（デモ用）
-    let requests = [
-        { id: 1, submittedAt: '06/10', date: '2026-06-15', name: '教員A', type: '出張', note: 'ICT教育推進委員会（教育センター）', status: '承認済' },
-        { id: 2, submittedAt: '06/11', date: '2026-06-18', name: '教員B', type: '年休', note: '私用のため', status: '承認待ち' }
+    // 職員と勤務時間（時差勤務に対応：人ごとに始業・終業を設定）
+    let staff = [
+        { name: '教員A', start: '08:15', end: '16:45' },
+        { name: '教員B', start: '07:45', end: '16:15' },  // 時差勤務（早番）の例
+        { name: '教員C', start: '08:45', end: '17:15' }   // 時差勤務（遅番）の例
     ];
 
-    // タブの切り替え
-    function switchTab(tab) {
-        const tBtn = document.getElementById('tab-teacher');
-        const vBtn = document.getElementById('tab-vp');
-        const tView = document.getElementById('view-teacher');
-        const vView = document.getElementById('view-vp');
+    // 登録データ（デモ用サンプル入り）
+    let requests = [
+        { id: 1, date: todayStr, name: '教員B', type: '時間休', timeFrom: '07:45', timeTo: '09:45', hours: 2, note: '通院のため', },
+        { id: 2, date: todayStr, name: '教員A', type: '出張', timeFrom: '', timeTo: '', hours: 0, note: 'ICT教育推進委員会（教育センター）' }
+    ];
 
-        if (tab === 'teacher') {
-            tBtn.className = 'flex-1 py-4 px-6 text-center tab-active transition-colors focus:outline-none';
-            vBtn.className = 'flex-1 py-4 px-6 text-center tab-inactive transition-colors focus:outline-none';
-            tView.classList.remove('hidden');
-            vView.classList.add('hidden');
-        } else {
-            vBtn.className = 'flex-1 py-4 px-6 text-center tab-active transition-colors focus:outline-none';
-            tBtn.className = 'flex-1 py-4 px-6 text-center tab-inactive transition-colors focus:outline-none';
-            vView.classList.remove('hidden');
-            tView.classList.add('hidden');
+    let currentFilter = 'today';
+    let selectedHours = 1;
+
+    // ===== ユーティリティ =====
+    function toDateStr(d) {
+        return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    }
+    function addHoursToTime(timeStr, hours) {
+        const [h, m] = timeStr.split(':').map(Number);
+        const total = h * 60 + m + Math.round(hours * 60);
+        return `${String(Math.floor(total/60)).padStart(2,'0')}:${String(total%60).padStart(2,'0')}`;
+    }
+    function formatDateJa(dateStr) {
+        const d = new Date(dateStr + 'T00:00:00');
+        const youbi = ['日','月','火','水','木','金','土'][d.getDay()];
+        return `${d.getMonth()+1}月${d.getDate()}日（${youbi}）`;
+    }
+
+    // ===== 勤務時間設定 =====
+    function toggleSettings() {
+        document.getElementById('settings-panel').classList.toggle('hidden');
+    }
+    function renderSettings() {
+        const box = document.getElementById('staff-settings');
+        box.innerHTML = staff.map((s, i) => `
+            <div class="bg-white rounded border border-indigo-200 p-3 flex items-center gap-2">
+                <span class="font-medium text-slate-700 flex-1 truncate">${s.name}</span>
+                <input type="time" value="${s.start}" onchange="updateStaffTime(${i}, 'start', this.value)" class="p-1 border border-slate-300 rounded text-sm">
+                <span class="text-slate-400">〜</span>
+                <input type="time" value="${s.end}" onchange="updateStaffTime(${i}, 'end', this.value)" class="p-1 border border-slate-300 rounded text-sm">
+                <button onclick="removeStaff(${i})" class="text-slate-400 hover:text-red-500 transition-colors" title="削除"><i class="fas fa-times"></i></button>
+            </div>
+        `).join('');
+        // 氏名プルダウンも更新
+        const sel = document.getElementById('input-name');
+        const prev = sel.value;
+        sel.innerHTML = '<option value="">選択してください</option>' +
+            staff.map(s => `<option value="${s.name}">${s.name}</option>`).join('');
+        if (staff.some(s => s.name === prev)) sel.value = prev;
+        updateTimeInfo();
+    }
+    function updateStaffTime(i, key, value) {
+        staff[i][key] = value;
+        updateTimeInfo();
+    }
+    function addStaff() {
+        const name = document.getElementById('new-staff-name').value.trim();
+        if (!name) { alert('職員名を入力してください。'); return; }
+        if (staff.some(s => s.name === name)) { alert('同じ名前の職員がすでに登録されています。'); return; }
+        staff.push({ name: name, start: '08:15', end: '16:45' });
+        document.getElementById('new-staff-name').value = '';
+        renderSettings();
+    }
+    function removeStaff(i) {
+        if (confirm(`${staff[i].name} さんを職員一覧から削除しますか？`)) {
+            staff.splice(i, 1);
+            renderSettings();
         }
     }
 
-    // 申請の送信
+    // ===== フォーム制御 =====
+    function updateTimeInfo() {
+        const name = document.getElementById('input-name').value;
+        const info = document.getElementById('work-hours-info');
+        const s = staff.find(x => x.name === name);
+        info.textContent = s ? `勤務時間：${s.start} 〜 ${s.end}` : '';
+        updateTimePreview();
+    }
+    function onTypeChange() {
+        const type = document.getElementById('input-type').value;
+        document.getElementById('hourly-options').classList.toggle('hidden', type !== '時間休');
+        updateTimePreview();
+    }
+    function renderHourButtons() {
+        const box = document.getElementById('hour-buttons');
+        box.innerHTML = [1, 2, 3, 4, 5, 6, 7, 7.75].map(h => `
+            <button onclick="selectHours(${h})" id="hour-btn-${String(h).replace('.','_')}"
+                class="py-1 rounded text-sm border transition-colors ${h === selectedHours ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-blue-800 border-blue-300 hover:bg-blue-100'}">
+                ${h}h
+            </button>
+        `).join('');
+    }
+    function selectHours(h) {
+        selectedHours = h;
+        renderHourButtons();
+        updateTimePreview();
+    }
+    function updateTimePreview() {
+        const position = document.getElementById('input-position').value;
+        const manualBox = document.getElementById('manual-time-input');
+        const autoBox = document.getElementById('auto-time-display');
+        manualBox.classList.toggle('hidden', position !== 'manual');
+        autoBox.classList.toggle('hidden', position === 'manual');
+        if (position === 'manual') return;
+
+        const name = document.getElementById('input-name').value;
+        const s = staff.find(x => x.name === name);
+        const preview = document.getElementById('time-preview');
+        if (!s) { preview.textContent = '氏名を選択してください'; return; }
+
+        let from, to;
+        if (position === 'start') {
+            from = s.start;
+            to = addHoursToTime(s.start, selectedHours);
+        } else {
+            from = addHoursToTime(s.end, -selectedHours);
+            to = s.end;
+        }
+        preview.textContent = `${from} 〜 ${to}`;
+        preview.dataset.from = from;
+        preview.dataset.to = to;
+    }
+
+    // ===== 登録 =====
     function submitRequest() {
         const name = document.getElementById('input-name').value;
         const type = document.getElementById('input-type').value;
         const date = document.getElementById('input-date').value;
         const note = document.getElementById('input-note').value;
 
-        if (!name || !date) {
-            alert('氏名と日付を選択してください。');
-            return;
+        if (!name || !date) { alert('氏名と日付を選択してください。'); return; }
+
+        let timeFrom = '', timeTo = '', hours = 0;
+        if (type === '時間休') {
+            const position = document.getElementById('input-position').value;
+            if (position === 'manual') {
+                timeFrom = document.getElementById('input-time-from').value;
+                timeTo = document.getElementById('input-time-to').value;
+                if (!timeFrom || !timeTo) { alert('開始時刻と終了時刻を入力してください。'); return; }
+            } else {
+                const preview = document.getElementById('time-preview');
+                if (!preview.dataset.from) { alert('時間帯が計算できませんでした。氏名を選択してください。'); return; }
+                timeFrom = preview.dataset.from;
+                timeTo = preview.dataset.to;
+                hours = selectedHours;
+            }
         }
 
-        const now = new Date();
-        const submittedAt = `${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')}`;
-
-        requests.push({
-            id: Date.now(),
-            submittedAt: submittedAt,
-            date: date,
-            name: name,
-            type: type,
-            note: note,
-            status: '承認待ち'
-        });
-
-        // フォームのリセット
-        document.getElementById('input-name').value = '';
+        requests.push({ id: Date.now(), date, name, type, timeFrom, timeTo, hours, note });
         document.getElementById('input-note').value = '';
-
-        alert('申請が完了しました。');
         render();
     }
 
-    // 承認処理
-    function approve(id) {
-        const req = requests.find(r => r.id === id);
-        if (req) {
-            req.status = '承認済';
+    function deleteRequest(id) {
+        if (confirm('この登録を削除しますか？')) {
+            requests = requests.filter(r => r.id !== id);
             render();
         }
     }
 
-    // 差し戻し処理
-    function reject(id) {
-        const req = requests.find(r => r.id === id);
-        if (req) {
-            req.status = '差戻し';
-            render();
-        }
-    }
-
-    // 画面の描画
-    function render() {
-        const scheduleList = document.getElementById('schedule-list');
-        const approvalList = document.getElementById('approval-list');
-        let pendingCount = 0;
-
-        scheduleList.innerHTML = '';
-        approvalList.innerHTML = '';
-
-        // 日付順にソート
-        const sorted = [...requests].sort((a, b) => new Date(a.date) - new Date(b.date));
-
-        sorted.forEach(req => {
-            // バッジの色設定
-            let typeColor = req.type.includes('出張') ? 'bg-blue-100 text-blue-800' : 'bg-emerald-100 text-emerald-800';
-            if(req.type === '職免') typeColor = 'bg-purple-100 text-purple-800';
-
-            let statusColor = '';
-            if (req.status === '承認済') statusColor = 'text-green-600 font-bold';
-            else if (req.status === '承認待ち') statusColor = 'text-amber-500 font-bold';
-            else statusColor = 'text-red-500 font-bold';
-
-            // 教員用ビューの行
-            scheduleList.innerHTML += `
-                <tr class="hover:bg-slate-50">
-                    <td class="py-3 px-4">${req.date}</td>
-                    <td class="py-3 px-4 font-medium">${req.name}</td>
-                    <td class="py-3 px-4"><span class="px-2 py-1 rounded text-xs font-semibold ${typeColor}">${req.type}</span></td>
-                    <td class="py-3 px-4 text-slate-600">${req.note}</td>
-                    <td class="py-3 px-4 ${statusColor}">${req.status}</td>
-                </tr>
-            `;
-
-            // 副校長用ビューの行
-            if (req.status === '承認待ち') {
-                pendingCount++;
-                approvalList.innerHTML += `
-                    <tr class="hover:bg-amber-50/50">
-                        <td class="py-3 px-4 text-slate-500">${req.submittedAt}</td>
-                        <td class="py-3 px-4 font-bold text-slate-800">${req.date}</td>
-                        <td class="py-3 px-4 font-medium">${req.name}</td>
-                        <td class="py-3 px-4"><span class="px-2 py-1 rounded text-xs font-semibold ${typeColor}">${req.type}</span></td>
-                        <td class="py-3 px-4 text-slate-600">${req.note}</td>
-                        <td class="py-3 px-4 text-center">
-                            <button onclick="approve(${req.id})" class="bg-green-500 hover:bg-green-600 text-white px-3 py-1 rounded text-sm mr-1 transition-colors"><i class="fas fa-check mr-1"></i>承認</button>
-                            <button onclick="reject(${req.id})" class="bg-slate-300 hover:bg-slate-400 text-slate-700 px-3 py-1 rounded text-sm transition-colors"><i class="fas fa-undo mr-1"></i>差戻</button>
-                        </td>
-                    </tr>
-                `;
-            }
+    // ===== 一覧表示 =====
+    function setFilter(f) {
+        currentFilter = f;
+        ['today', 'week', 'all'].forEach(key => {
+            document.getElementById('filter-' + key).className =
+                `px-3 py-1 rounded-full transition-colors ${key === f ? 'filter-active' : 'filter-inactive'}`;
         });
-
-        // 通知バッジと空状態の制御
-        const badge = document.getElementById('badge-count');
-        const emptyState = document.getElementById('empty-state');
-        const tableContainer = document.getElementById('approval-table-container');
-
-        if (pendingCount > 0) {
-            badge.textContent = pendingCount;
-            badge.classList.remove('hidden');
-            emptyState.classList.add('hidden');
-            tableContainer.classList.remove('hidden');
-        } else {
-            badge.classList.add('hidden');
-            emptyState.classList.remove('hidden');
-            tableContainer.classList.add('hidden');
-        }
+        render();
     }
 
-    // 初回描画
-    render();
+    function typeBadge(type) {
+        let color = 'bg-emerald-100 text-emerald-800';
+        if (type === '出張') color = 'bg-blue-100 text-blue-800';
+        else if (type === '時間休') color = 'bg-sky-100 text-sky-800';
+        else if (type === '職免') color = 'bg-purple-100 text-purple-800';
+        else if (type === '特別休暇') color = 'bg-pink-100 text-pink-800';
+        else if (type.includes('半休')) color = 'bg-amber-100 text-amber-800';
+        return `<span class="px-2 py-1 rounded text-xs font-semibold ${color}">${type}</span>`;
+    }
+
+    function render() {
+        const container = document.getElementById('list-container');
+        const empty = document.getElementById('list-empty');
+
+        // フィルタ
+        let filtered = requests;
+        if (currentFilter === 'today') {
+            filtered = requests.filter(r => r.date === todayStr);
+        } else if (currentFilter === 'week') {
+            const start = new Date(today); start.setDate(today.getDate() - today.getDay());
+            const end = new Date(start); end.setDate(start.getDate() + 6);
+            filtered = requests.filter(r => {
+                const d = new Date(r.date + 'T00:00:00');
+                return d >= start && d <= end;
+            });
+        }
+
+        if (filtered.length === 0) {
+            container.innerHTML = '';
+            empty.classList.remove('hidden');
+            return;
+        }
+        empty.classList.add('hidden');
+
+        // 日付ごとにグループ化
+        const byDate = {};
+        filtered.forEach(r => { (byDate[r.date] = byDate[r.date] || []).push(r); });
+        const dates = Object.keys(byDate).sort();
+
+        container.innerHTML = dates.map(date => {
+            const isToday = date === todayStr;
+            const rows = byDate[date].map(r => `
+                <div class="flex flex-wrap items-center gap-3 py-2 px-3 border-b border-slate-100 last:border-0 hover:bg-slate-50">
+                    <span class="font-medium text-slate-800 w-24">${r.name}</span>
+                    ${typeBadge(r.type)}
+                    <span class="text-sm text-slate-600 font-mono">${r.timeFrom ? `${r.timeFrom}〜${r.timeTo}` : '終日'}</span>
+                    ${r.hours ? `<span class="text-xs text-slate-400">(${r.hours}時間)</span>` : ''}
+                    <span class="text-sm text-slate-500 flex-1">${r.note || ''}</span>
+                    <button onclick="deleteRequest(${r.id})" class="text-slate-300 hover:text-red-500 text-sm transition-colors" title="削除"><i class="fas fa-trash-alt"></i></button>
+                </div>
+            `).join('');
+            return `
+                <div class="rounded-lg border ${isToday ? 'border-blue-300 ring-1 ring-blue-200' : 'border-slate-200'} overflow-hidden">
+                    <div class="px-3 py-2 text-sm font-bold ${isToday ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'}">
+                        ${formatDateJa(date)} ${isToday ? '<span class="ml-2 text-xs bg-white/20 px-2 py-0.5 rounded-full">今日</span>' : ''}
+                    </div>
+                    ${rows}
+                </div>
+            `;
+        }).join('');
+    }
+
+    // ===== 初期化 =====
+    renderSettings();
+    renderHourButtons();
+    onTypeChange();
+    setFilter('today');
 </script>
 </body>
 </html>
